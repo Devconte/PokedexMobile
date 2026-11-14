@@ -36,7 +36,52 @@ export function loadData() {
 export const setIdOf = (cardId: string, localId?: string) =>
   localId ? cardId.slice(0, cardId.length - localId.length - 1) : cardId.slice(0, cardId.lastIndexOf('-'))
 
-function toCard([id, localId, name, hasImage]: RawCard): Card {
+/**
+ * Collection Classique 30ᵉ Anniversaire : TCGdex n'a pas d'image pour ces rééditions.
+ * On affiche l'image de la carte d'origine (même illustration).
+ */
+const REPRINTS: Record<string, string> = {
+  '30th-c-001': 'base1-4', '30th-c-002': 'ex1-5', '30th-c-003': 'ex11-113', '30th-c-004': 'bw10-11',
+  '30th-c-005': 'gym1-18', '30th-c-006': 'ex7-19', '30th-c-007': 'neo1-25', '30th-c-008': 'sm9-33',
+  '30th-c-009': 'xy9-41', '30th-c-010': 'dp6-43', '30th-c-011': 'pl1-47', '30th-c-012': 'swsh4-50',
+  '30th-c-013': 'sm4-57', '30th-c-014': 'base1-58', '30th-c-015': 'gym2-69', '30th-c-016': 'bw6-85',
+  '30th-c-017': 'sm1-89', '30th-c-018': 'hgss4-94', '30th-c-019': 'hgss4-99', '30th-c-020': 'hgss4-100',
+  '30th-c-021': 'bw3-92', '30th-c-022': 'dp4-106', '30th-c-023': 'xy5-106', '30th-c-024': 'neo4-106',
+  '30th-c-025': 'ex10-108', '30th-c-026': 'swsh8-114', '30th-c-027': 'swsh9-123', '30th-c-028': 'swsh1-138',
+  '30th-c-029': 'ecard2-149', '30th-c-030': 'sv02-203',
+}
+
+const OLD_SERIES: Record<string, string> = { gym1: 'gym', gym2: 'gym', ex7: 'ex' }
+
+let frImages: Set<string> | null = null
+/** Ids des cartes qui ont une image en français chez TCGdex. */
+function hasFrImage(id: string) {
+  if (!frImages) {
+    frImages = new Set()
+    for (const list of Object.values(db.raw)) for (const c of list) if (c[3]) frImages.add(c[0])
+  }
+  return frImages.has(id)
+}
+
+function toCard(raw: RawCard): Card {
+  const card = baseCard(raw)
+  const src = REPRINTS[raw[0]]
+  if (src) {
+    const setId = setIdOf(src)
+    // Quelques extensions anciennes n'existent pas en français : leur série est donnée à la main.
+    const serie = db.sets[setId]?.serie ?? OLD_SERIES[setId]
+    const path = serie ? `${serie}/${setId}/${src.slice(setId.length + 1)}` : null
+    const fr = hasFrImage(src)
+    return {
+      ...card,
+      img: path ? `${ASSETS}/${fr ? 'fr' : 'en'}/${path}` : null,
+      fallback: path && fr ? `${ASSETS}/en/${path}` : null,
+    }
+  }
+  return card
+}
+
+function baseCard([id, localId, name, hasImage]: RawCard): Card {
   const setId = setIdOf(id, localId)
   const serie = db.sets[setId]?.serie
   const path = serie ? `${serie}/${setId}/${localId}` : null
@@ -72,6 +117,9 @@ export function entryForCard(card: Pick<Card, 'name'>, dex: number): Entry | und
   return list.find((e) => e.form !== 'base' && cardFitsForm(card.name, e.form, e.variant)) ?? list.find((e) => e.form === 'base') ?? list[0]
 }
 
+/** Génération d'un numéro Pokédex. */
+export const genOf = (dex: number) => db.byDex.get(dex)?.[0]?.gen ?? 0
+
 /** Nom affiché pour un numéro Pokédex (le Pokémon de base). */
 export const speciesName = (dex: number) => {
   const list = db.byDex.get(dex) ?? []
@@ -101,6 +149,7 @@ export async function fetchNewCards(dex: number): Promise<Card[]> {
  * Les ids d'extension diffèrent un peu : "sm7.5" -> "sm75", "swsh12.5gg" -> "swsh12pt5gg", "sv3.5" -> "sv3pt5".
  */
 export function ptcgImage(cardId: string, quality: 'low' | 'high' = 'low'): string | null {
+  cardId = REPRINTS[cardId] ?? cardId
   const i = cardId.lastIndexOf('-')
   if (i < 1) return null
   const set = cardId.slice(0, i).replace(/\.5/, (_m, _at, s: string) => (/^(swsh12|sv)/.test(s) ? 'pt5' : '5'))

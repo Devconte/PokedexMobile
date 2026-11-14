@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { cardsForDex, db, speciesName } from '../lib/data'
+import { cardsForDex, db, genOf, speciesName } from '../lib/data'
 import { artwork, compact, pad } from '../lib/text'
 import { useCollection } from '../stores/collection'
 import { useFollows } from '../stores/follows'
@@ -46,7 +46,7 @@ const results = computed(() => {
       <p v-if="!results.length" class="muted small">Aucun Pokémon ne correspond.</p>
       <RouterLink v-for="r in results" :key="r.dex" :to="`/suivis/${r.dex}`" class="res">
         <img :src="artwork(r.dex)" alt="" loading="lazy" />
-        <span>{{ r.name }} <span class="muted small">#{{ pad(r.dex) }}</span></span>
+        <span>{{ r.name }} <span class="muted small">#{{ pad(r.dex) }} · Gén. {{ genOf(r.dex) }}</span></span>
         <span v-if="follows.has(r.dex)" class="tag">Suivi</span>
       </RouterLink>
     </div>
@@ -58,7 +58,7 @@ const results = computed(() => {
         <img :src="artwork(t.dex)" alt="" loading="lazy" />
         <div class="info">
           <div class="row">
-            <b>{{ t.name }}</b>
+            <b>{{ t.name }} <span class="muted small">#{{ pad(t.dex) }} · Gén. {{ genOf(t.dex) }}</span></b>
             <span class="muted small">{{ t.owned }} / {{ t.total }}</span>
           </div>
           <div class="bar"><i :style="{ width: t.pct + '%' }" /></div>

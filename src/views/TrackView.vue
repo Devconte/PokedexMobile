@@ -3,7 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import CardImage from '../components/CardImage.vue'
 import CardSheet from '../components/CardSheet.vue'
-import { cardLabel, cardsForDex, db, entryForCard, fetchNewCards, speciesName } from '../lib/data'
+import { cardLabel, cardsForDex, db, entryForCard, fetchNewCards, genOf, speciesName } from '../lib/data'
 import { artwork, pad } from '../lib/text'
 import type { Card, Owned } from '../lib/types'
 import { useCollection } from '../stores/collection'
@@ -106,7 +106,7 @@ const back = () => (window.history.state?.back ? router.back() : router.push('/s
       <button class="btn" aria-label="Retour" @click="back">←</button>
       <img :src="artwork(dex)" alt="" class="mini" />
       <div class="title">
-        <span class="muted small">#{{ pad(dex) }} · Toutes ses cartes</span>
+        <span class="muted small">#{{ pad(dex) }} · Gén. {{ genOf(dex) }} · Toutes ses cartes</span>
         <h1>{{ name }}</h1>
       </div>
     </div>

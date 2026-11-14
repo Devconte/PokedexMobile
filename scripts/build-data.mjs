@@ -109,12 +109,14 @@ for (const line of lines) {
 
 // ---------- Extensions TCGdex ----------
 async function get(path) {
-  for (let i = 0; i < 3; i++) {
-    const r = await fetch(API + path)
-    if (r.ok) return r.json()
-    await new Promise((res) => setTimeout(res, 1000))
+  for (let i = 0; i < 5; i++) {
+    try {
+      const r = await fetch(API + path)
+      if (r.ok) return r.json()
+    } catch {}
+    await new Promise((res) => setTimeout(res, 2000 * (i + 1)))
   }
-  throw new Error('fetch ' + path)
+  throw new Error("fetch " + path)
 }
 const series = await get('/series')
 const sets = {}
@@ -157,6 +159,40 @@ for (let i = 0; i < dexes.length; i += 12) {
   process.stdout.write(`\rcartes: ${Math.min(i + 12, dexes.length)}/${dexes.length}`)
 }
 console.log()
+
+// Rattrapage : les extensions toutes récentes arrivent parfois chez TCGdex sans numéro Pokédex
+// sur leurs cartes (ex. Règne Delta à sa sortie). On les rattache via le nom de la carte.
+const indexed = new Set(Object.values(cards).flat().map((c) => c[0]))
+const cardDex = (name) => {
+  const b = compact(baseName(name).replace(/\b(ex|gx|v|vmax|vstar|v-union|turbo|break|lv\.?\s*x|legende)\b/g, ' '))
+  if (byCompact.has(b)) return byCompact.get(b)
+  return speciesList.find((s) => s.c.length >= 3 && b.startsWith(s.c))?.id ?? null
+}
+const recent = Object.entries(sets)
+  .filter(([, s]) => s.date && Date.now() - new Date(s.date).getTime() < 400 * 86400e3)
+  .map(([id]) => id)
+for (const setId of recent) {
+  const set = await get('/sets/' + encodeURIComponent(setId))
+  const missing = (set.cards ?? []).filter((c) => !indexed.has(c.id))
+  if (!missing.length) continue
+  let added = 0
+  for (let i = 0; i < missing.length; i += 10) {
+    await Promise.all(
+      missing.slice(i, i + 10).map(async (c) => {
+        const d = await get('/cards/' + encodeURIComponent(c.id)).catch(() => null)
+        if (!d || d.category !== 'Pokémon') return
+        const dexList = d.dexId?.length ? d.dexId : [cardDex(d.name)].filter(Boolean)
+        for (const dex of dexList) {
+          if (!cards[dex]) continue
+          cards[dex].push([c.id, c.localId, c.name, c.image ? 1 : 0])
+          nCards++
+          added++
+        }
+      }),
+    )
+  }
+  if (added) console.log(`  rattrapage ${setId} : +${added} cartes`)
+}
 
 mkdirSync(new URL('public/data/', root), { recursive: true })
 writeFileSync(new URL('public/data/pokedex.json', root), JSON.stringify(entries))

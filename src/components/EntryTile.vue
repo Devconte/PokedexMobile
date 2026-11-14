@@ -21,7 +21,7 @@ const form = computed(() => FORM_LABEL[props.entry.form] + (props.entry.variant 
       <span v-if="form" class="form">{{ form }}</span>
     </div>
     <div class="meta">
-      <span class="num">#{{ pad(entry.dex) }}</span>
+      <span class="num">#{{ pad(entry.dex) }} · Gén. {{ entry.gen }}</span>
       <span class="name">{{ entry.name }}</span>
     </div>
   </RouterLink>
