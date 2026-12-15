@@ -3,7 +3,9 @@ import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import CardImage from '../components/CardImage.vue'
 import CardSheet from '../components/CardSheet.vue'
+import { binderSpot } from '../lib/binder'
 import { cardLabel, cardsForEntry, db, fetchNewCards } from '../lib/data'
+import { cachedPrice, valueOf } from '../lib/prices'
 import { FORM_LABEL } from '../lib/forms'
 import { artwork, pad } from '../lib/text'
 import type { Card, Owned, NewOwned } from '../lib/types'
@@ -84,6 +86,20 @@ const feature = () => run(() => col.feature(sheetOwned.value!))
 const patchOwned = (p: Partial<NewOwned>) => run(() => col.patch(sheetOwned.value!, p))
 const addUnknown = () => run(() => col.add(entry.value!, null))
 
+/** Valeur des cartes possédées de ce Pokémon (prix déjà chargés). */
+const worth = computed(() => {
+  let sum = 0
+  let n = 0
+  for (const r of owned.value) {
+    if (!r.card_id) continue
+    const v = valueOf(r, cachedPrice(r.card_id)).value
+    if (v != null) (sum += v), n++
+  }
+  return n ? sum.toLocaleString('fr-FR', { style: 'currency', currency: 'EUR', maximumFractionDigits: sum >= 100 ? 0 : 2 }) : null
+})
+const spot = computed(() => (entry.value ? binderSpot(entry.value.id, (e) => col.display.has(e.id)) : null))
+const totalCards = computed(() => (entry.value ? cardsForEntry(entry.value, false, live.value).length : 0))
+
 const back = () => (window.history.state?.back ? router.back() : router.push('/'))
 
 const neighbors = computed(() => {
@@ -97,60 +113,80 @@ const neighbors = computed(() => {
     <p>Pokémon introuvable.</p>
     <RouterLink to="/" class="btn">Retour au Pokédex</RouterLink>
   </div>
-  <div v-else class="page">
-    <div class="top">
-      <button class="btn" aria-label="Retour" @click="back">←</button>
-      <div class="title">
-        <span class="muted small">#{{ pad(entry.dex) }} · Gén. {{ entry.gen }}<template v-if="form"> · {{ form }}</template></span>
+  <div v-else class="page entry">
+    <header class="banner" :class="{ has: hero?.kind === 'card' }">
+      <svg class="ball" viewBox="0 0 24 24" aria-hidden="true">
+        <path fill="currentColor" d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm0 6.5a3.5 3.5 0 0 1 3.4 2.5H21a9 9 0 0 0-18 0h5.6A3.5 3.5 0 0 1 12 8.5Zm0 2a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3Z" />
+      </svg>
+      <div class="bar-top">
+        <button class="glass" aria-label="Retour" @click="back">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="m15 5-7 7 7 7" /></svg>
+        </button>
+        <RouterLink :to="`/suivis/${entry.dex}`" class="glass wide">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M6 3h11a1 1 0 0 1 1 1v17l-6.5-4L5 21V4a1 1 0 0 1 1-1Z" /></svg>
+          {{ follows.has(entry.dex) ? 'Suivi' : 'Toutes ses cartes' }}
+        </RouterLink>
+      </div>
+      <div class="ident">
+        <div class="pills">
+          <span>#{{ pad(entry.dex) }}</span>
+          <span>Gén. {{ entry.gen }}</span>
+          <span v-if="form" class="light">{{ form }}</span>
+        </div>
         <h1>{{ entry.name }}</h1>
       </div>
-    </div>
-
-    <section class="hero">
-      <div class="card-ratio heroimg">
+      <div class="feat card-ratio" :class="{ mine: hero?.kind === 'card' }">
         <CardImage v-if="hero?.kind === 'card'" :src="hero.img" :card-id="hero.cardId" quality="high" :alt="entry.name" />
         <img v-else :src="artwork(entry.dex)" :alt="entry.name" class="art" :class="{ ghost: !hero }" />
       </div>
-      <div class="herotext">
-        <p v-if="!hero" class="muted">Pas encore dans ta collection.</p>
-        <p v-else>
-          <b>{{ owned.length }}</b> carte{{ owned.length > 1 ? 's' : '' }} possédée{{ owned.length > 1 ? 's' : '' }}
-        </p>
-        <div v-for="r in unknown" :key="r.id" class="unk">
-          <span>? Carte non identifiée<template v-if="r.raw_ref"> · <b>{{ r.raw_ref }}</b></template><template v-if="r.note"> · {{ r.note }}</template></span>
-          <div class="unk-actions">
-            <button class="btn" :class="{ primary: pickFor?.id === r.id }" @click="pickFor = pickFor?.id === r.id ? null : r">
-              {{ pickFor?.id === r.id ? 'Annuler' : 'Identifier' }}
-            </button>
-            <button class="btn danger" aria-label="Supprimer" @click="run(() => col.remove(r))">✕</button>
-          </div>
-        </div>
-        <button v-if="!unknown.length" class="btn small" :disabled="busy" @click="addUnknown">J'en ai une, mais je ne sais pas laquelle</button>
-        <RouterLink :to="`/suivis/${entry.dex}`" class="btn small">
-          Toutes ses cartes →<template v-if="follows.has(entry.dex)"> (suivi)</template>
-        </RouterLink>
-        <p v-if="err" class="error">{{ err }}</p>
+    </header>
+
+    <div class="stats">
+      <div class="stat">
+        <span>Possédées</span>
+        <b>{{ ownedByCard.size }} <small>/ {{ totalCards }}</small></b>
       </div>
-    </section>
+      <div class="stat">
+        <span>Valeur</span>
+        <b class="gold">{{ worth ?? '—' }}</b>
+      </div>
+      <RouterLink to="/classeur" class="stat">
+        <span>Classeur</span>
+        <b>{{ spot ? `p. ${spot.page}` : '—' }}<small v-if="spot"> · case {{ spot.pos }}</small></b>
+      </RouterLink>
+    </div>
+
+    <div v-for="r in unknown" :key="r.id" class="unk">
+      <span>? Carte non identifiée<template v-if="r.raw_ref"> · <b>{{ r.raw_ref }}</b></template><template v-if="r.note"> · {{ r.note }}</template></span>
+      <div class="unk-actions">
+        <button class="btn small" :class="{ primary: pickFor?.id === r.id }" @click="pickFor = pickFor?.id === r.id ? null : r">
+          {{ pickFor?.id === r.id ? 'Annuler' : 'Identifier' }}
+        </button>
+        <button class="btn small danger" aria-label="Supprimer" @click="run(() => col.remove(r))">✕</button>
+      </div>
+    </div>
+    <button v-if="!unknown.length && !hero" class="btn small block" :disabled="busy" @click="addUnknown">J'en ai une, mais je ne sais pas laquelle</button>
+    <p v-if="err" class="error">{{ err }}</p>
 
     <div v-if="pickFor" class="pickbar">Touche la carte qui correspond à « {{ pickFor.raw_ref || 'ta carte' }} »</div>
 
     <div class="cards-head">
-      <h2>Cartes disponibles <span class="muted">({{ cards.length }})</span></h2>
+      <h2>Ses cartes <span class="muted">({{ cards.length }})</span></h2>
+      <div class="seg">
+        <button :class="{ on: !onlyOwned }" @click="onlyOwned = false">Toutes</button>
+        <button :class="{ on: onlyOwned }" @click="onlyOwned = true">À moi</button>
+      </div>
     </div>
-    <div class="chips">
-      <button class="chip" :class="{ on: onlyOwned }" @click="onlyOwned = !onlyOwned">Possédées</button>
-      <button v-if="hiddenCount > 0" class="chip" :class="{ on: showAll }" @click="showAll = !showAll">
-        Toutes les cartes #{{ entry.dex }} (+{{ hiddenCount }})
-      </button>
-    </div>
+    <button v-if="hiddenCount > 0" class="chip more" :class="{ on: showAll }" @click="showAll = !showAll">
+      {{ showAll ? 'Seulement cette forme' : `+ ${hiddenCount} cartes des autres formes` }}
+    </button>
 
     <p v-if="!cards.length" class="muted">Aucune carte trouvée pour cette forme. <button v-if="hiddenCount" class="chip" @click="showAll = true">Tout afficher</button></p>
     <div class="grid-cards list">
       <button v-for="c in cards" :key="c.id" class="cardbtn" :class="{ have: ownedByCard.has(c.id), picking: pickFor }" @click="onCard(c)">
-        <div class="card-ratio">
+        <div class="card-ratio" :class="{ mine: ownedByCard.has(c.id) }">
           <CardImage :src="c.img" :fallback="c.fallback" :card-id="c.id" :alt="c.name" />
-          <span v-if="ownedByCard.has(c.id)" class="check">{{ ownedByCard.get(c.id)!.featured ? '★' : '✓' }}</span>
+          <span v-if="ownedByCard.has(c.id)" class="badge-check">{{ ownedByCard.get(c.id)!.featured ? '★' : '✓' }}</span>
         </div>
         <span class="cname">{{ c.name }}</span>
         <span class="cset muted">{{ cardLabel(c).set }} · {{ cardLabel(c).num }}</span>
@@ -158,9 +194,9 @@ const neighbors = computed(() => {
     </div>
 
     <nav class="neigh">
-      <RouterLink v-if="neighbors.prev" :to="`/p/${neighbors.prev.id}`" class="btn">← {{ neighbors.prev.name }}</RouterLink>
+      <RouterLink v-if="neighbors.prev" :to="`/p/${neighbors.prev.id}`" class="btn small">← {{ neighbors.prev.name }}</RouterLink>
       <span />
-      <RouterLink v-if="neighbors.next" :to="`/p/${neighbors.next.id}`" class="btn">{{ neighbors.next.name }} →</RouterLink>
+      <RouterLink v-if="neighbors.next" :to="`/p/${neighbors.next.id}`" class="btn small">{{ neighbors.next.name }} →</RouterLink>
     </nav>
 
     <CardSheet
@@ -177,25 +213,103 @@ const neighbors = computed(() => {
 </template>
 
 <style scoped>
-.top {
+.entry {
+  padding-top: 0;
+}
+/* Bandeau */
+.banner {
+  position: relative;
+  margin: 0 -16px;
+  padding: calc(var(--safe-t) + 14px) 16px 28px;
+  min-height: 250px;
+  color: #fff;
+  overflow: hidden;
+  background:
+    radial-gradient(120% 90% at 85% 0%, #ff5a46 0%, transparent 55%),
+    linear-gradient(160deg, #c8281b 0%, #7a1810 60%, #3a0d09 100%);
+}
+@media (min-width: 700px) {
+  .banner {
+    margin: 12px 0 0;
+    border-radius: 22px;
+  }
+}
+.ball {
+  position: absolute;
+  right: -70px;
+  top: -50px;
+  width: 300px;
+  color: #fff;
+  opacity: 0.1;
+}
+.bar-top {
+  position: relative;
   display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.glass {
+  min-width: 44px;
+  height: 44px;
+  display: inline-flex;
   align-items: center;
-  gap: 12px;
+  justify-content: center;
+  gap: 6px;
+  border: 0;
+  border-radius: 14px;
+  background: #00000040;
+  color: #fff;
+  font-weight: 600;
+  font-size: 0.85rem;
+  cursor: pointer;
 }
-.title h1 {
-  margin: 0;
+.glass.wide {
+  padding: 0 14px;
 }
-.hero {
+.ident {
+  position: absolute;
+  left: 16px;
+  right: 150px;
+  bottom: 26px;
   display: flex;
-  gap: 16px;
-  margin: 16px 0;
-  align-items: flex-start;
+  flex-direction: column;
+  gap: 8px;
 }
-.heroimg {
-  width: 42%;
-  max-width: 260px;
-  flex: none;
-  border-radius: 10px;
+.ident h1 {
+  margin: 0;
+  font-size: 2.2rem;
+  line-height: 1.05;
+  overflow-wrap: anywhere;
+}
+.pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+.pills span {
+  padding: 4px 10px;
+  border-radius: 99px;
+  background: #00000045;
+}
+.pills .light {
+  background: #ffffffe6;
+  color: #b8321c;
+}
+.feat {
+  position: absolute;
+  right: 18px;
+  bottom: -6px;
+  width: 124px;
+  transform: rotate(4deg);
+  background: #ffffff1a;
+  box-shadow: 0 18px 40px #0009;
+}
+.feat.mine {
+  box-shadow:
+    0 0 0 2px var(--gold),
+    0 18px 40px #0009;
 }
 .art {
   width: 100%;
@@ -204,27 +318,54 @@ const neighbors = computed(() => {
   padding: 12%;
 }
 .art.ghost {
-  filter: grayscale(1) brightness(0.55);
-  opacity: 0.5;
+  filter: brightness(0) invert(1);
+  opacity: 0.35;
 }
-.herotext {
+
+/* Chiffres clés */
+.stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 16px 0 12px;
+}
+.stat {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 2px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--surface);
+  border: 1px solid var(--line);
   min-width: 0;
 }
-.herotext p {
-  margin: 0;
+.stat span {
+  font-size: 0.72rem;
+  color: var(--muted);
 }
+.stat b {
+  font-family: var(--font-title);
+  font-size: 1.2rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.stat small {
+  font-size: 0.75rem;
+  color: var(--muted);
+  font-weight: 600;
+}
+
 .unk {
   background: var(--surface);
   border: 1px solid var(--warn);
-  border-radius: 10px;
-  padding: 8px 10px;
+  border-radius: 14px;
+  padding: 10px 12px;
   font-size: 0.85rem;
   display: flex;
   flex-direction: column;
   gap: 8px;
+  margin-bottom: 8px;
 }
 .unk-actions {
   display: flex;
@@ -241,46 +382,45 @@ const neighbors = computed(() => {
   color: #000;
   font-weight: 700;
   padding: 10px 14px;
-  border-radius: 10px;
-  margin-bottom: 8px;
+  border-radius: 12px;
+  margin: 8px 0;
+}
+.cards-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 22px 0 10px;
 }
 .cards-head h2 {
-  margin-bottom: 8px;
+  margin: 0;
+}
+.cards-head .seg {
+  flex: none;
+}
+.more {
+  margin-bottom: 12px;
 }
 .list {
-  margin-top: 12px;
+  margin-top: 4px;
 }
 .cardbtn {
   all: unset;
   cursor: pointer;
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 4px;
   min-width: 0;
 }
 .cardbtn .card-ratio {
-  outline: 2px solid transparent;
-  outline-offset: 1px;
+  transition: transform 0.12s;
 }
-.cardbtn.have .card-ratio {
-  outline-color: var(--ok);
+.cardbtn:active .card-ratio {
+  transform: scale(0.97);
 }
 .cardbtn.picking .card-ratio {
-  outline-color: var(--warn);
-}
-.check {
-  position: absolute;
-  top: 4px;
-  right: 4px;
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  background: var(--ok);
-  color: #fff;
-  font-weight: 800;
-  display: grid;
-  place-items: center;
-  font-size: 0.85rem;
+  outline: 2px solid var(--warn);
+  outline-offset: 2px;
 }
 .cname {
   font-size: 0.78rem;
@@ -302,13 +442,12 @@ const neighbors = computed(() => {
   margin-top: 28px;
 }
 .neigh .btn {
-  font-size: 0.8rem;
   max-width: 48%;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
 .error {
-  color: #ff6b6b;
+  color: var(--danger);
 }
 </style>

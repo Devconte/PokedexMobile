@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
 import CardImage from '../components/CardImage.vue'
-import { db } from '../lib/data'
+import { BINDER_KEY, buildSlots, DEFAULT_BINDER, LAYOUTS, readBinder, type BinderSettings } from '../lib/binder'
 import { FORM_LABEL } from '../lib/forms'
 import { artwork, compact, pad } from '../lib/text'
 import type { Entry } from '../lib/types'
@@ -10,44 +10,22 @@ import { useCollection } from '../stores/collection'
 const col = useCollection()
 
 // ---------- Réglages (gardés sur le téléphone) ----------
-const LAYOUTS = { 4: [2, 2], 9: [3, 3], 12: [3, 4], 16: [4, 4] } as const
-type Slots = keyof typeof LAYOUTS
-interface Settings {
-  slots: Slots
-  forms: boolean
-  onlyOwned: boolean
-  /** Chaque génération commence sur une nouvelle page. */
-  byGen: boolean
-  skip: number
-  page: number
-}
-const LS_KEY = 'pokedex-tcg:binder'
-const saved = (() => {
-  try {
-    return JSON.parse(localStorage.getItem(LS_KEY) ?? '{}') as Partial<Settings>
-  } catch {
-    return {}
-  }
-})()
-const s = ref<Settings>({ slots: 9, forms: true, onlyOwned: false, byGen: false, skip: 0, page: 1, ...saved })
-watch(s, (v) => localStorage.setItem(LS_KEY, JSON.stringify(v)), { deep: true })
+const saved = readBinder()
+const s = ref<BinderSettings>({ ...DEFAULT_BINDER, ...saved })
+watch(
+  s,
+  (v) => {
+    try {
+      localStorage.setItem(BINDER_KEY, JSON.stringify(v))
+    } catch {}
+  },
+  { deep: true },
+)
 const showSettings = ref(!saved.slots)
 
 // ---------- Rangement ----------
-/** Cases du classeur, dans l'ordre du Pokédex. null = case laissée vide au début. */
 const per = computed(() => Number(s.value.slots))
-const slots = computed<(Entry | null)[]>(() => {
-  const list = db.entries.filter((e) => (s.value.forms || e.form === 'base') && (!s.value.onlyOwned || col.display.has(e.id)))
-  const out: (Entry | null)[] = Array<null>(Math.max(0, s.value.skip | 0)).fill(null)
-  let gen = 0
-  for (const e of list) {
-    // Nouvelle génération : on complète la page en cours avec des cases vides.
-    if (s.value.byGen && e.gen !== gen && gen) while (out.length % per.value) out.push(null)
-    gen = e.gen
-    out.push(e)
-  }
-  return out
-})
+const slots = computed(() => buildSlots(s.value, (e) => col.display.has(e.id)))
 /** Première page de chaque génération, pour y sauter directement. */
 const genStarts = computed(() => {
   const m = new Map<number, number>()

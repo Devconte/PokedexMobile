@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { theme, type Theme } from '../lib/theme'
+const setTheme = (t: Theme) => (theme.value = t)
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { db } from '../lib/data'
@@ -61,6 +63,14 @@ async function logout() {
       </template>
     </div>
 
+    <h2>Apparence</h2>
+    <div class="seg">
+      <button :class="{ on: theme === 'auto' }" @click="setTheme('auto')">Auto</button>
+      <button :class="{ on: theme === 'light' }" @click="setTheme('light')">Clair</button>
+      <button :class="{ on: theme === 'dark' }" @click="setTheme('dark')">Sombre</button>
+    </div>
+    <p class="muted small theme-note">« Auto » suit le réglage de ton téléphone.</p>
+
     <h2>Importer / sauvegarder</h2>
     <div class="card-panel block">
       <RouterLink to="/import" class="btn primary">Importer mon fichier Excel</RouterLink>
@@ -82,6 +92,9 @@ async function logout() {
 </template>
 
 <style scoped>
+.theme-note {
+  margin: 6px 0 0;
+}
 .block {
   display: flex;
   flex-direction: column;

@@ -1,47 +1,92 @@
 <script setup lang="ts">
-const items = [
-  { to: '/', label: 'Pokédex', icon: 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm0 2a8 8 0 0 1 7.9 7h-4.1a4 4 0 0 0-7.6 0H4.1A8 8 0 0 1 12 4Zm0 6a2 2 0 1 1 0 4 2 2 0 0 1 0-4Zm-7.9 3h4.1a4 4 0 0 0 7.6 0h4.1a8 8 0 0 1-15.8 0Z' },
-  { to: '/scan', label: 'Scan', icon: 'M4 4h5v2H6v3H4V4Zm11 0h5v5h-2V6h-3V4ZM4 15h2v3h3v2H4v-5Zm14 0h2v5h-5v-2h3v-3ZM8 8h8v8H8V8Zm2 2v4h4v-4h-4Z' },
-  { to: '/suivis', label: 'Suivis', icon: 'M6 2h12a1 1 0 0 1 1 1v19l-7-4-7 4V3a1 1 0 0 1 1-1Zm1 2v14.6l5-2.9 5 2.9V4H7Z' },
-  { to: '/stats', label: 'Stats', icon: 'M4 20V10h3v10H4Zm6 0V4h3v16h-3Zm6 0v-7h3v7h-3Z' },
-  { to: '/compte', label: 'Compte', icon: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm0 2c-4 0-8 2-8 5v1h16v-1c0-3-4-5-8-5Z' },
+// Barre du bas flottante, avec le scan en gros bouton au centre.
+const side = [
+  { to: '/', label: 'Pokédex', icon: '<circle cx="12" cy="12" r="9"/><path d="M3 12h6m6 0h6"/><circle cx="12" cy="12" r="3"/>' },
+  { to: '/suivis', label: 'Suivis', icon: '<path d="M6 3h11a1 1 0 0 1 1 1v17l-6.5-4L5 21V4a1 1 0 0 1 1-1Z"/>' },
+  null,
+  { to: '/stats', label: 'Stats', icon: '<path d="M5 20V11M12 20V5M19 20v-6"/>' },
+  { to: '/compte', label: 'Compte', icon: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>' },
 ]
 </script>
 
 <template>
-  <nav class="nav">
-    <RouterLink v-for="i in items" :key="i.to" :to="i.to" class="item" :exact-active-class="i.to === '/' ? 'on' : ''" :active-class="i.to === '/' ? '' : 'on'">
-      <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path :d="i.icon" fill="currentColor" /></svg>
-      <span>{{ i.label }}</span>
-    </RouterLink>
+  <nav class="nav" aria-label="Navigation principale">
+    <template v-for="(i, k) in side" :key="k">
+      <RouterLink
+        v-if="i"
+        :to="i.to"
+        class="item"
+        :exact-active-class="i.to === '/' ? 'on' : ''"
+        :active-class="i.to === '/' ? '' : 'on'"
+      >
+        <!-- eslint-disable-next-line vue/no-v-html -->
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" v-html="i.icon" />
+        <span>{{ i.label }}</span>
+      </RouterLink>
+      <RouterLink v-else to="/scan" class="scan" active-class="on" aria-label="Scanner une carte">
+        <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+          <path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3" />
+          <rect x="8" y="8" width="8" height="8" rx="1" />
+        </svg>
+      </RouterLink>
+    </template>
   </nav>
 </template>
 
 <style scoped>
 .nav {
   position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(var(--safe-b) + 12px);
   z-index: 20;
-  display: flex;
-  height: calc(var(--nav-h) + var(--safe-b));
-  padding-bottom: var(--safe-b);
-  background: color-mix(in srgb, var(--surface) 92%, transparent);
-  backdrop-filter: blur(10px);
-  border-top: 1px solid var(--line);
+  width: min(520px, calc(100% - 24px));
+  height: var(--nav-h);
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  align-items: center;
+  border-radius: 22px;
+  background: var(--nav-bg);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow);
 }
 .item {
-  flex: 1;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 2px;
-  font-size: 0.72rem;
+  gap: 3px;
+  height: 100%;
+  font-size: 0.68rem;
+  font-weight: 600;
   color: var(--muted);
 }
 .item.on {
   color: var(--accent);
+}
+.scan {
+  justify-self: center;
+  width: 60px;
+  height: 60px;
+  margin-top: -30px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #fff;
+  display: grid;
+  place-items: center;
+  box-shadow:
+    0 8px 20px var(--accent-soft),
+    0 0 0 5px var(--bg);
+  transition: transform 0.12s;
+}
+.scan:active {
+  transform: scale(0.94);
+}
+.scan.on {
+  box-shadow:
+    0 8px 24px var(--accent),
+    0 0 0 5px var(--bg);
 }
 </style>

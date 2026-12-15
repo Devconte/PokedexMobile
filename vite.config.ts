@@ -45,6 +45,11 @@ export default defineConfig({
             handler: 'StaleWhileRevalidate',
             options: { cacheName: 'tcgdex-api', expiration: { maxEntries: 500, maxAgeSeconds: 60 * 60 * 24 * 7 } },
           },
+          {
+            urlPattern: /^https:\/\/fonts\.(googleapis|gstatic)\.com\//,
+            handler: 'CacheFirst',
+            options: { cacheName: 'fonts', expiration: { maxEntries: 30, maxAgeSeconds: 60 * 60 * 24 * 365 }, cacheableResponse: { statuses: [0, 200] } },
+          },
         ],
       },
     }),

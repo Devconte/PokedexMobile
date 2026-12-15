@@ -14,10 +14,11 @@ const form = computed(() => FORM_LABEL[props.entry.form] + (props.entry.variant 
 
 <template>
   <RouterLink :to="`/p/${entry.id}`" class="tile" :class="{ owned: display }">
-    <div class="card-ratio thumb">
+    <div class="card-ratio thumb" :class="{ mine: display?.kind === 'card' }">
       <CardImage v-if="display?.kind === 'card'" :src="display.img" :card-id="display.cardId" :alt="entry.name" />
       <img v-else :src="artwork(entry.dex)" :alt="entry.name" loading="lazy" class="art" :class="{ ghost: !display }" />
-      <span v-if="display?.kind === 'unknown'" class="badge" title="Carte à identifier">?</span>
+      <span v-if="display?.kind === 'card'" class="badge-check" aria-label="Possédée">✓</span>
+      <span v-else-if="display?.kind === 'unknown'" class="unk" title="Carte à identifier">?</span>
       <span v-if="form" class="form">{{ form }}</span>
     </div>
     <div class="meta">
@@ -31,29 +32,43 @@ const form = computed(() => FORM_LABEL[props.entry.form] + (props.entry.variant 
 .tile {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 6px;
   min-width: 0;
 }
 .thumb {
-  border: 1px solid var(--line);
+  background: var(--ghost);
+  box-shadow: inset 0 0 0 1px var(--line);
+  transition: transform 0.12s;
 }
-.owned .thumb {
-  border-color: transparent;
+.tile:active .thumb {
+  transform: scale(0.97);
 }
 .art {
   width: 100%;
   height: 100%;
   object-fit: contain;
-  padding: 14% 8%;
+  padding: 16% 10%;
 }
+/* Manquant : silhouette du Pokémon */
 .art.ghost {
-  filter: grayscale(1) brightness(0.55);
-  opacity: 0.45;
+  filter: brightness(0);
+  opacity: 0.16;
 }
-.badge {
+:root[data-theme='dark'] .art.ghost,
+:root:not([data-theme]) .art.ghost {
+  filter: brightness(0) invert(1);
+  opacity: 0.1;
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme]) .art.ghost {
+    filter: brightness(0);
+    opacity: 0.16;
+  }
+}
+.unk {
   position: absolute;
-  top: 4px;
-  right: 4px;
+  top: 5px;
+  right: 5px;
   width: 22px;
   height: 22px;
   border-radius: 50%;
@@ -66,13 +81,13 @@ const form = computed(() => FORM_LABEL[props.entry.form] + (props.entry.variant 
 }
 .form {
   position: absolute;
-  left: 4px;
-  bottom: 4px;
-  font-size: 0.65rem;
+  left: 5px;
+  bottom: 5px;
+  font-size: 0.62rem;
   font-weight: 700;
-  background: #000a;
+  background: #000000b3;
   color: #fff;
-  padding: 2px 6px;
+  padding: 2px 7px;
   border-radius: 99px;
 }
 .meta {
@@ -82,8 +97,9 @@ const form = computed(() => FORM_LABEL[props.entry.form] + (props.entry.variant 
   min-width: 0;
 }
 .num {
-  font-size: 0.7rem;
+  font-size: 0.68rem;
   color: var(--muted);
+  font-variant-numeric: tabular-nums;
 }
 .name {
   font-size: 0.8rem;
@@ -93,5 +109,8 @@ const form = computed(() => FORM_LABEL[props.entry.form] + (props.entry.variant 
   line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
+}
+.tile:not(.owned) .name {
+  color: var(--faint);
 }
 </style>

@@ -47,6 +47,8 @@ const topSets = computed(() => {
     .map(([id, n]) => ({ id, n, name: db.sets[id]?.name ?? id, logo: db.sets[id]?.logo }))
 })
 const maxSet = computed(() => topSets.value[0]?.n ?? 1)
+const GEN_COLORS = ['#ef3b2d', '#e0a91b', '#3b82f6', '#2fbf71', '#a855f7', '#ec4899', '#f97316', '#14b8a6', '#6366f1']
+const genColor = (g: number) => GEN_COLORS[(g - 1) % GEN_COLORS.length]
 
 // ---------- Valeur de la collection ----------
 const owned = computed(() => col.rows.filter((r) => r.card_id))
@@ -107,103 +109,99 @@ const updatedAt = computed(() => {
   <div class="page">
     <h1>Statistiques</h1>
 
+    <section v-if="owned.length" class="worth">
+      <div class="wrow">
+        <div class="wmain">
+          <span class="eyebrow wlabel">Valeur de ma collection</span>
+          <b class="big">{{ eur(worth.total) }}</b>
+          <span class="muted small">
+            {{ worth.priced }} carte{{ worth.priced > 1 ? 's' : '' }}
+            <template v-if="worth.manual"> · dont {{ worth.manual }} à ta cote</template>
+            <template v-if="worth.missing"> · {{ worth.missing }} sans prix</template>
+          </span>
+        </div>
+        <button class="btn small" :disabled="!!progress" @click="refreshPrices(true)">Actualiser</button>
+      </div>
+      <div v-if="progress" class="load">
+        <span class="muted small">Chargement des prix… {{ progress.done }} / {{ progress.total }}</span>
+        <div class="bar gold-bar"><i :style="{ width: (progress.done / progress.total) * 100 + '%' }" /></div>
+      </div>
+      <p class="muted note">
+        Tendance Cardmarket (toutes langues), ajustée selon l’état, ou ta cote si tu l’as notée.<template v-if="updatedAt"> Prix du {{ updatedAt }}.</template>
+      </p>
+    </section>
+
     <div class="kpis">
       <div class="card-panel kpi">
-        <span class="muted small">Pokédex</span>
-        <b>{{ total.pct }}%</b>
-        <span class="small">{{ total.owned }} / {{ total.total }} cases</span>
+        <div class="ring" :style="{ '--p': total.pct, '--c': 'var(--accent)', '--size': '54px' }"><span>{{ Math.round(total.pct) }}%</span></div>
+        <div class="ktext"><span class="muted small">Pokédex</span><b>{{ total.owned }} / {{ total.total }}</b></div>
       </div>
       <div class="card-panel kpi">
-        <span class="muted small">Espèces</span>
-        <b>{{ species.pct }}%</b>
-        <span class="small">{{ species.owned }} / {{ species.total }}</span>
+        <div class="ring" :style="{ '--p': species.pct, '--c': '#3b82f6', '--size': '54px' }"><span>{{ Math.round(species.pct) }}%</span></div>
+        <div class="ktext"><span class="muted small">Espèces</span><b>{{ species.owned }} / {{ species.total }}</b></div>
       </div>
       <div class="card-panel kpi">
-        <span class="muted small">Cartes</span>
-        <b>{{ cards }}</b>
-        <span class="small">identifiées</span>
+        <div class="kicon">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2" /><path d="M9 8h6" /></svg>
+        </div>
+        <div class="ktext"><span class="muted small">Cartes</span><b>{{ cards }}</b></div>
       </div>
-      <div class="card-panel kpi">
-        <span class="muted small">À identifier</span>
-        <b :class="{ warn: unknown.length }">{{ unknown.length }}</b>
-        <RouterLink v-if="unknown.length" to="/?f=unknown" class="small link">voir</RouterLink>
-        <span v-else class="small">✓</span>
-      </div>
+      <RouterLink :to="unknown.length ? '/?f=unknown' : '/stats'" class="card-panel kpi">
+        <div class="kicon" :class="{ warn: unknown.length }">?</div>
+        <div class="ktext"><span class="muted small">À identifier</span><b>{{ unknown.length || '✓' }}</b></div>
+      </RouterLink>
     </div>
 
-    <template v-if="owned.length">
-      <h2>Valeur de ma collection</h2>
-      <div class="card-panel worth">
-        <div class="wrow">
-          <div>
-            <b class="big">{{ eur(worth.total) }}</b>
-            <p class="muted small">
-              {{ worth.priced }} carte{{ worth.priced > 1 ? 's' : '' }} estimée{{ worth.priced > 1 ? 's' : '' }}
-              <template v-if="worth.manual"> · dont {{ worth.manual }} à ta cote</template>
-              <template v-if="worth.missing"> · {{ worth.missing }} sans prix</template>
-            </p>
-          </div>
-          <button class="btn small" :disabled="!!progress" @click="refreshPrices(true)">Actualiser</button>
-        </div>
-        <div v-if="progress" class="load">
-          <span class="muted small">Chargement des prix… {{ progress.done }} / {{ progress.total }}</span>
-          <div class="bar"><i :style="{ width: (progress.done / progress.total) * 100 + '%' }" /></div>
-        </div>
-        <p class="muted small note">
-          Tendance Cardmarket (toutes langues), ajustée selon l’état renseigné, ou ta cote si tu l’as notée.
-          <template v-if="updatedAt"> Prix du {{ updatedAt }}.</template>
-        </p>
+    <template v-if="topCards.length">
+      <div class="h-row">
+        <h2>Mes cartes les plus chères</h2>
       </div>
-
-      <template v-if="topCards.length">
-        <h3>Mes cartes les plus chères</h3>
-        <div class="top">
-          <RouterLink v-for="(v, i) in topCards" :key="v.row.id" :to="`/p/${v.row.entry_id}`" class="tc">
-            <div class="card-ratio"><CardImage :src="v.row.image" :card-id="v.row.card_id" :alt="v.row.card_name ?? ''" /></div>
-            <span class="rank">{{ i + 1 }}</span>
-            <span class="tname">{{ v.row.card_name }}</span>
-            <b class="tprice">{{ eur(v.value!) }}<span v-if="v.manual" title="Ta cote"> ✎</span></b>
-          </RouterLink>
-        </div>
-      </template>
-
-      <template v-if="worthByGen.length">
-        <h3>Valeur par génération</h3>
-        <div class="card-panel rows">
-          <div v-for="[g, v] in worthByGen" :key="g" class="r">
-            <span class="lbl">Gén. {{ g }}</span>
-            <div class="bar"><i :style="{ width: (v / maxGenWorth) * 100 + '%' }" /></div>
-            <span class="val">{{ eur(v) }}</span>
-          </div>
-        </div>
-      </template>
+      <div class="top">
+        <RouterLink v-for="(v, i) in topCards" :key="v.row.id" :to="`/p/${v.row.entry_id}`" class="tc">
+          <div class="card-ratio mine"><CardImage :src="v.row.image" :card-id="v.row.card_id" :alt="v.row.card_name ?? ''" /></div>
+          <span class="rank">{{ i + 1 }}</span>
+          <span class="tname">{{ v.row.card_name }}</span>
+          <b class="tprice gold">{{ eur(v.value!) }}<span v-if="v.manual" title="Ta cote"> ✎</span></b>
+        </RouterLink>
+      </div>
     </template>
 
     <h2>Par génération</h2>
     <div class="card-panel rows">
-      <div v-for="[g, s] in byGen" :key="g" class="r">
+      <div v-for="[g, st] in byGen" :key="g" class="r">
         <span class="lbl">Gén. {{ g }}</span>
-        <div class="bar"><i :style="{ width: pct(s.owned, s.total) + '%' }" /></div>
-        <span class="val">{{ s.owned }}/{{ s.total }}</span>
+        <div class="bar"><i :style="{ width: pct(st.owned, st.total) + '%', background: genColor(g) }" /></div>
+        <span class="val">{{ st.owned }}/{{ st.total }}</span>
       </div>
     </div>
 
+    <template v-if="worthByGen.length">
+      <h2>Valeur par génération</h2>
+      <div class="card-panel rows">
+        <div v-for="[g, v] in worthByGen" :key="g" class="r">
+          <span class="lbl">Gén. {{ g }}</span>
+          <div class="bar"><i :style="{ width: (v / maxGenWorth) * 100 + '%', background: 'var(--gold)' }" /></div>
+          <span class="val">{{ eur(v) }}</span>
+        </div>
+      </div>
+    </template>
+
     <h2>Formes spéciales</h2>
     <div class="card-panel rows">
-      <div v-for="[f, s] in byForm" :key="f" class="r">
+      <div v-for="[f, st] in byForm" :key="f" class="r">
         <span class="lbl">{{ FORM_LABEL[f] }}</span>
-        <div class="bar"><i :style="{ width: pct(s.owned, s.total) + '%' }" /></div>
-        <span class="val">{{ s.owned }}/{{ s.total }}</span>
+        <div class="bar"><i :style="{ width: pct(st.owned, st.total) + '%' }" /></div>
+        <span class="val">{{ st.owned }}/{{ st.total }}</span>
       </div>
     </div>
 
     <template v-if="topSets.length">
       <h2>Extensions les plus présentes</h2>
       <div class="card-panel rows">
-        <div v-for="s in topSets" :key="s.id" class="r">
-          <span class="lbl set">{{ s.name }}</span>
-          <div class="bar"><i :style="{ width: (s.n / maxSet) * 100 + '%' }" /></div>
-          <span class="val">{{ s.n }}</span>
+        <div v-for="x in topSets" :key="x.id" class="r">
+          <span class="lbl set">{{ x.name }}</span>
+          <div class="bar"><i :style="{ width: (x.n / maxSet) * 100 + '%', background: '#3b82f6' }" /></div>
+          <span class="val">{{ x.n }}</span>
         </div>
       </div>
     </template>
@@ -211,54 +209,16 @@ const updatedAt = computed(() => {
 </template>
 
 <style scoped>
-.kpis {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 10px;
-  margin-top: 12px;
-}
-@media (min-width: 700px) {
-  .kpis {
-    grid-template-columns: repeat(4, 1fr);
-  }
-}
-.kpi {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-.kpi b {
-  font-size: 1.6rem;
-  font-variant-numeric: tabular-nums;
-}
-.warn {
-  color: var(--warn);
-}
-.link {
-  color: var(--accent);
-  font-weight: 600;
-}
-.rows {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-.r {
-  display: grid;
-  grid-template-columns: minmax(80px, 140px) 1fr 76px;
-  align-items: center;
-  gap: 10px;
-  font-size: 0.85rem;
-}
-.lbl.set {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
+/* Valeur */
 .worth {
+  margin-top: 14px;
+  padding: 18px;
+  border-radius: 20px;
+  background: linear-gradient(150deg, var(--gold-soft), var(--surface) 70%);
+  border: 1px solid color-mix(in srgb, var(--gold) 35%, var(--line));
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
 }
 .wrow {
   display: flex;
@@ -266,11 +226,21 @@ const updatedAt = computed(() => {
   justify-content: space-between;
   gap: 10px;
 }
-.wrow p {
-  margin: 2px 0 0;
+.wmain {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.wlabel {
+  color: var(--gold-text);
 }
 .big {
-  font-size: 1.9rem;
+  font-family: var(--font-title);
+  font-size: 2.5rem;
+  font-weight: 800;
+  line-height: 1.05;
+  color: var(--gold-text);
   font-variant-numeric: tabular-nums;
 }
 .load {
@@ -278,46 +248,134 @@ const updatedAt = computed(() => {
   flex-direction: column;
   gap: 4px;
 }
+.gold-bar > i {
+  background: var(--gold);
+}
 .note {
   margin: 0;
   font-size: 0.72rem;
 }
-.top {
+
+/* Chiffres clés */
+.kpis {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
+  margin-top: 12px;
+}
+@media (min-width: 700px) {
+  .kpis {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+.kpi {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.ring > span {
+  background: var(--surface);
+  font-size: 0.82rem;
+}
+.ktext {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+  min-width: 0;
+}
+.ktext b {
+  font-size: 1rem;
+  font-variant-numeric: tabular-nums;
+}
+.kicon {
+  flex: none;
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  background: var(--surface-2);
+  display: grid;
+  place-items: center;
+  font-family: var(--font-title);
+  font-weight: 800;
+  font-size: 1.2rem;
+  color: var(--muted);
+}
+.kicon.warn {
+  background: var(--warn);
+  color: #000;
+}
+
+/* Top des cartes : carrousel */
+.top {
+  display: flex;
+  gap: 12px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  margin: 0 -16px;
+  padding: 4px 16px 8px;
+  scroll-snap-type: x mandatory;
+}
+.top::-webkit-scrollbar {
+  display: none;
 }
 .tc {
   position: relative;
+  flex: none;
+  width: 104px;
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  min-width: 0;
+  gap: 4px;
+  scroll-snap-align: start;
 }
 .rank {
   position: absolute;
-  top: 4px;
-  left: 4px;
-  min-width: 20px;
-  height: 20px;
-  padding: 0 5px;
+  top: 5px;
+  left: 5px;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
   border-radius: 99px;
-  background: #000b;
+  background: #000000c0;
   color: #fff;
-  font-size: 0.7rem;
+  font-size: 0.72rem;
   font-weight: 800;
   display: grid;
   place-items: center;
 }
 .tname {
-  font-size: 0.75rem;
+  font-size: 0.76rem;
+  font-weight: 600;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .tprice {
-  font-size: 0.85rem;
+  font-size: 0.9rem;
   font-variant-numeric: tabular-nums;
+}
+
+/* Barres */
+.rows {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+.r {
+  display: grid;
+  grid-template-columns: minmax(64px, 120px) minmax(0, 1fr) 76px;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.85rem;
+}
+.lbl {
+  font-weight: 600;
+}
+.lbl.set {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 500;
 }
 .val {
   text-align: right;
