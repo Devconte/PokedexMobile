@@ -16,6 +16,8 @@ interface Settings {
   slots: Slots
   forms: boolean
   onlyOwned: boolean
+  /** Chaque génération commence sur une nouvelle page. */
+  byGen: boolean
   skip: number
   page: number
 }
@@ -27,17 +29,32 @@ const saved = (() => {
     return {}
   }
 })()
-const s = ref<Settings>({ slots: 9, forms: true, onlyOwned: false, skip: 0, page: 1, ...saved })
+const s = ref<Settings>({ slots: 9, forms: true, onlyOwned: false, byGen: false, skip: 0, page: 1, ...saved })
 watch(s, (v) => localStorage.setItem(LS_KEY, JSON.stringify(v)), { deep: true })
 const showSettings = ref(!saved.slots)
 
 // ---------- Rangement ----------
 /** Cases du classeur, dans l'ordre du Pokédex. null = case laissée vide au début. */
+const per = computed(() => Number(s.value.slots))
 const slots = computed<(Entry | null)[]>(() => {
   const list = db.entries.filter((e) => (s.value.forms || e.form === 'base') && (!s.value.onlyOwned || col.display.has(e.id)))
-  return [...Array<null>(Math.max(0, s.value.skip | 0)).fill(null), ...list]
+  const out: (Entry | null)[] = Array<null>(Math.max(0, s.value.skip | 0)).fill(null)
+  let gen = 0
+  for (const e of list) {
+    // Nouvelle génération : on complète la page en cours avec des cases vides.
+    if (s.value.byGen && e.gen !== gen && gen) while (out.length % per.value) out.push(null)
+    gen = e.gen
+    out.push(e)
+  }
+  return out
 })
-const per = computed(() => Number(s.value.slots))
+/** Première page de chaque génération, pour y sauter directement. */
+const genStarts = computed(() => {
+  const m = new Map<number, number>()
+  slots.value.forEach((e, i) => e && !m.has(e.gen) && m.set(e.gen, Math.floor(i / per.value) + 1))
+  return [...m]
+})
+const gensOn = (p: number) => [...new Set(slots.value.slice((p - 1) * per.value, p * per.value).filter(Boolean).map((e) => e!.gen))]
 const [cols, rows] = [computed(() => LAYOUTS[s.value.slots][0]), computed(() => LAYOUTS[s.value.slots][1])]
 const pages = computed(() => Math.max(1, Math.ceil(slots.value.length / per.value)))
 watch(pages, (n) => (s.value.page = Math.min(Math.max(1, s.value.page), n)), { immediate: true })
@@ -115,6 +132,7 @@ const formLabel = (e: Entry) => FORM_LABEL[e.form] + (e.variant ? ` ${e.variant}
         </div>
       </div>
       <label class="check"><input v-model="s.forms" type="checkbox" /> Les formes (Méga, Alola…) ont leur propre case</label>
+      <label class="check"><input v-model="s.byGen" type="checkbox" /> Chaque génération commence sur une nouvelle page</label>
       <label class="check"><input v-model="s.onlyOwned" type="checkbox" /> Seulement mes cartes, sans cases vides pour les manquants</label>
       <label class="check">
         Cases vides au début du classeur
@@ -130,6 +148,18 @@ const formLabel = (e: Entry) => FORM_LABEL[e.form] + (e.variant ? ` ${e.variant}
         <img :src="artwork(r.e.dex)" alt="" loading="lazy" />
         <span class="rname">{{ r.e.name }} <span class="muted small">#{{ pad(r.e.dex) }}</span></span>
         <span class="rwhere"><b>Page {{ r.page }}</b> · case {{ r.pos }}<br /><span class="muted small">{{ where(r.pos) }}</span></span>
+      </button>
+    </div>
+
+    <div class="chips gens">
+      <button
+        v-for="[g, p] in genStarts"
+        :key="g"
+        class="chip"
+        :class="{ on: shown.some((x) => gensOn(x).includes(g)) }"
+        @click="s.page = p"
+      >
+        Gén. {{ g }}
       </button>
     </div>
 
@@ -162,7 +192,7 @@ const formLabel = (e: Entry) => FORM_LABEL[e.form] + (e.variant ? ` ${e.variant}
             <div v-else class="slot card-ratio blank" />
           </template>
         </div>
-        <p class="pnum muted small">Page {{ p }} · {{ sheetOf(p) }}</p>
+        <p class="pnum muted small">Page {{ p }} · {{ sheetOf(p) }}<template v-if="gensOn(p).length"> · Gén. {{ gensOn(p).join('-') }}</template></p>
       </section>
     </div>
   </div>
@@ -224,6 +254,9 @@ const formLabel = (e: Entry) => FORM_LABEL[e.form] + (e.variant ? ` ${e.variant}
 .rwhere {
   text-align: right;
   font-size: 0.85rem;
+}
+.gens {
+  margin-top: 12px;
 }
 .pager {
   display: grid;
