@@ -10,6 +10,7 @@ export const router = createRouter({
     { path: '/suivis', component: () => import('./views/FollowsView.vue') },
     { path: '/suivis/:dex(\\d+)', component: () => import('./views/TrackView.vue') },
     { path: '/scan', component: () => import('./views/ScanView.vue') },
+    { path: '/classeur', component: () => import('./views/BinderView.vue') },
     { path: '/stats', component: () => import('./views/StatsView.vue') },
     { path: '/compte', component: () => import('./views/AccountView.vue') },
     { path: '/import', component: () => import('./views/ImportView.vue') },

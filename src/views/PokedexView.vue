@@ -49,7 +49,7 @@ const unknownCount = computed(() => [...col.display.values()].filter((d) => d.ki
   <div class="page">
     <header class="head">
       <div class="row">
-        <h1>Pokédex</h1>
+        <h1>Pokédex <RouterLink to="/classeur" class="btn small binder">📖 Mon classeur</RouterLink></h1>
         <span class="count"><b>{{ owned }}</b> / {{ db.entries.length }} · {{ pct }}%</span>
       </div>
       <div class="bar"><i :style="{ width: pct + '%' }" /></div>
@@ -86,6 +86,11 @@ const unknownCount = computed(() => [...col.display.values()].filter((d) => d.ki
   display: flex;
   align-items: baseline;
   justify-content: space-between;
+}
+.binder {
+  margin-left: 8px;
+  vertical-align: middle;
+  font-size: 0.8rem;
 }
 .count {
   color: var(--muted);
