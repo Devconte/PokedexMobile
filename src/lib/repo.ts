@@ -16,15 +16,23 @@ export interface Repo {
 }
 
 const TABLE = 'owned_cards'
-const COLS = 'id, entry_id, card_id, card_name, image, raw_ref, note, featured, created_at'
+const BASE_COLS = 'id, entry_id, card_id, card_name, image, raw_ref, note, featured, created_at'
+// État et cote perso : colonnes ajoutées plus tard. Si la base ne les a pas encore, on s'en passe.
+let COLS = BASE_COLS + ', condition, my_price'
+export const hasPriceCols = () => COLS !== BASE_COLS
+const missingCol = (e: { code?: string; message?: string }) => e.code === '42703' || /column .* does not exist|condition|my_price/.test(e.message ?? '')
 
 const cloudRepo = (sb: SupabaseClient): Repo => ({
   async list() {
     const out: Owned[] = []
     for (let from = 0; ; from += 1000) {
       const { data, error } = await sb.from(TABLE).select(COLS).order('created_at').range(from, from + 999)
+      if (error && COLS !== BASE_COLS && missingCol(error)) {
+        COLS = BASE_COLS
+        return this.list()
+      }
       if (error) throw error
-      out.push(...(data as Owned[]))
+      out.push(...(data as unknown as Owned[]))
       if (data.length < 1000) return out
     }
   },
@@ -33,12 +41,14 @@ const cloudRepo = (sb: SupabaseClient): Repo => ({
     for (let i = 0; i < rows.length; i += 500) {
       const { data, error } = await sb.from(TABLE).insert(rows.slice(i, i + 500)).select(COLS)
       if (error) throw error
-      out.push(...(data as Owned[]))
+      out.push(...(data as unknown as Owned[]))
     }
     return out
   },
   async update(id, patch) {
     const { error } = await sb.from(TABLE).update(patch).eq('id', id)
+    if (error && missingCol(error))
+      throw new Error("Il manque les colonnes « condition » et « my_price » dans Supabase : lance le SQL de supabase/schema.sql.")
     if (error) throw error
   },
   async remove(ids) {

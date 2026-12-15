@@ -1,6 +1,8 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, onMounted, ref } from 'vue'
+import CardImage from '../components/CardImage.vue'
 import { db, setIdOf } from '../lib/data'
+import { cachedPrice, loadPrices, pricesUpdatedAt, valueOf } from '../lib/prices'
 import { FORM_LABEL } from '../lib/forms'
 import type { Entry, Form } from '../lib/types'
 import { useCollection } from '../stores/collection'
@@ -45,6 +47,60 @@ const topSets = computed(() => {
     .map(([id, n]) => ({ id, n, name: db.sets[id]?.name ?? id, logo: db.sets[id]?.logo }))
 })
 const maxSet = computed(() => topSets.value[0]?.n ?? 1)
+
+// ---------- Valeur de la collection ----------
+const owned = computed(() => col.rows.filter((r) => r.card_id))
+const progress = ref<{ done: number; total: number } | null>(null)
+const tick = ref(0) // force le recalcul quand des prix arrivent
+async function refreshPrices(force = false) {
+  if (progress.value) return
+  const cards = owned.value.map((r) => ({ id: r.card_id!, name: r.card_name ?? '' }))
+  await loadPrices(cards, force, (done, total) => {
+    progress.value = total ? { done, total } : null
+    if (done % 12 === 0) tick.value++
+  })
+  progress.value = null
+  tick.value++
+}
+onMounted(() => refreshPrices())
+
+const eur = (v: number) => v.toLocaleString('fr-FR', { style: 'currency', currency: 'EUR', maximumFractionDigits: v >= 100 ? 0 : 2 })
+const entryById = new Map(db.entries.map((e) => [e.id, e]))
+
+const valued = computed(() => {
+  void tick.value
+  return owned.value.map((r) => ({ row: r, ...valueOf(r, cachedPrice(r.card_id!)) }))
+})
+const worth = computed(() => {
+  let total = 0, priced = 0, manual = 0
+  for (const v of valued.value) {
+    if (v.value == null) continue
+    total += v.value
+    priced++
+    if (v.manual) manual++
+  }
+  return { total, priced, manual, missing: valued.value.length - priced }
+})
+const topCards = computed(() =>
+  valued.value
+    .filter((v) => v.value != null)
+    .sort((a, b) => b.value! - a.value!)
+    .slice(0, 10),
+)
+const worthByGen = computed(() => {
+  const m = new Map<number, number>()
+  for (const v of valued.value) {
+    const g = entryById.get(v.row.entry_id)?.gen
+    if (g && v.value != null) m.set(g, (m.get(g) ?? 0) + v.value)
+  }
+  return [...m].sort((a, b) => a[0] - b[0])
+})
+const maxGenWorth = computed(() => Math.max(1, ...worthByGen.value.map(([, v]) => v)))
+const updatedAt = computed(() => {
+  void tick.value
+  const d = pricesUpdatedAt(owned.value.map((r) => r.card_id!))
+  return d ? d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) : null
+})
 </script>
 
 <template>
@@ -74,6 +130,54 @@ const maxSet = computed(() => topSets.value[0]?.n ?? 1)
         <span v-else class="small">✓</span>
       </div>
     </div>
+
+    <template v-if="owned.length">
+      <h2>Valeur de ma collection</h2>
+      <div class="card-panel worth">
+        <div class="wrow">
+          <div>
+            <b class="big">{{ eur(worth.total) }}</b>
+            <p class="muted small">
+              {{ worth.priced }} carte{{ worth.priced > 1 ? 's' : '' }} estimée{{ worth.priced > 1 ? 's' : '' }}
+              <template v-if="worth.manual"> · dont {{ worth.manual }} à ta cote</template>
+              <template v-if="worth.missing"> · {{ worth.missing }} sans prix</template>
+            </p>
+          </div>
+          <button class="btn small" :disabled="!!progress" @click="refreshPrices(true)">Actualiser</button>
+        </div>
+        <div v-if="progress" class="load">
+          <span class="muted small">Chargement des prix… {{ progress.done }} / {{ progress.total }}</span>
+          <div class="bar"><i :style="{ width: (progress.done / progress.total) * 100 + '%' }" /></div>
+        </div>
+        <p class="muted small note">
+          Tendance Cardmarket (toutes langues), ajustée selon l’état renseigné, ou ta cote si tu l’as notée.
+          <template v-if="updatedAt"> Prix du {{ updatedAt }}.</template>
+        </p>
+      </div>
+
+      <template v-if="topCards.length">
+        <h3>Mes cartes les plus chères</h3>
+        <div class="top">
+          <RouterLink v-for="(v, i) in topCards" :key="v.row.id" :to="`/p/${v.row.entry_id}`" class="tc">
+            <div class="card-ratio"><CardImage :src="v.row.image" :card-id="v.row.card_id" :alt="v.row.card_name ?? ''" /></div>
+            <span class="rank">{{ i + 1 }}</span>
+            <span class="tname">{{ v.row.card_name }}</span>
+            <b class="tprice">{{ eur(v.value!) }}<span v-if="v.manual" title="Ta cote"> ✎</span></b>
+          </RouterLink>
+        </div>
+      </template>
+
+      <template v-if="worthByGen.length">
+        <h3>Valeur par génération</h3>
+        <div class="card-panel rows">
+          <div v-for="[g, v] in worthByGen" :key="g" class="r">
+            <span class="lbl">Gén. {{ g }}</span>
+            <div class="bar"><i :style="{ width: (v / maxGenWorth) * 100 + '%' }" /></div>
+            <span class="val">{{ eur(v) }}</span>
+          </div>
+        </div>
+      </template>
+    </template>
 
     <h2>Par génération</h2>
     <div class="card-panel rows">
@@ -141,7 +245,7 @@ const maxSet = computed(() => topSets.value[0]?.n ?? 1)
 }
 .r {
   display: grid;
-  grid-template-columns: minmax(80px, 140px) 1fr 64px;
+  grid-template-columns: minmax(80px, 140px) 1fr 76px;
   align-items: center;
   gap: 10px;
   font-size: 0.85rem;
@@ -150,6 +254,70 @@ const maxSet = computed(() => topSets.value[0]?.n ?? 1)
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.worth {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.wrow {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+.wrow p {
+  margin: 2px 0 0;
+}
+.big {
+  font-size: 1.9rem;
+  font-variant-numeric: tabular-nums;
+}
+.load {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.note {
+  margin: 0;
+  font-size: 0.72rem;
+}
+.top {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 10px;
+}
+.tc {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.rank {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 99px;
+  background: #000b;
+  color: #fff;
+  font-size: 0.7rem;
+  font-weight: 800;
+  display: grid;
+  place-items: center;
+}
+.tname {
+  font-size: 0.75rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tprice {
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
 }
 .val {
   text-align: right;

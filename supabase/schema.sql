@@ -28,3 +28,7 @@ create policy "own rows" on public.owned_cards
   for all to authenticated
   using (user_id = (select auth.uid()))
   with check (user_id = (select auth.uid()));
+
+-- État de la carte et cote perso (ajout de décembre 2026). Sans danger si déjà fait.
+alter table public.owned_cards add column if not exists condition text;
+alter table public.owned_cards add column if not exists my_price numeric;

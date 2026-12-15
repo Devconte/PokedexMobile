@@ -5,7 +5,7 @@ import CardImage from '../components/CardImage.vue'
 import CardSheet from '../components/CardSheet.vue'
 import { cardLabel, cardsForDex, db, entryForCard, fetchNewCards, genOf, speciesName } from '../lib/data'
 import { artwork, pad } from '../lib/text'
-import type { Card, Owned } from '../lib/types'
+import type { Card, Owned, NewOwned } from '../lib/types'
 import { useCollection } from '../stores/collection'
 import { useFollows } from '../stores/follows'
 
@@ -90,7 +90,7 @@ function add() {
 }
 const remove = () => run(() => col.remove(sheetOwned.value!))
 const feature = () => run(() => col.feature(sheetOwned.value!))
-const setNote = (n: string) => run(() => col.patch(sheetOwned.value!, { note: n || null }))
+const patchOwned = (p: Partial<NewOwned>) => run(() => col.patch(sheetOwned.value!, p))
 const toggleFollow = () => run(() => follows.toggle(dex.value))
 
 const back = () => (window.history.state?.back ? router.back() : router.push('/suivis'))
@@ -158,7 +158,7 @@ const back = () => (window.history.state?.back ? router.back() : router.push('/s
       @add="add"
       @remove="remove"
       @feature="feature"
-      @note="setNote"
+      @patch="patchOwned"
     />
   </div>
 </template>

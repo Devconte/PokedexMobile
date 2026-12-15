@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { NewOwned } from '../lib/types'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import CardImage from '../components/CardImage.vue'
 import CardSheet from '../components/CardSheet.vue'
@@ -168,7 +169,7 @@ function add() {
 }
 const remove = () => act(() => col.remove(sheetOwned.value!))
 const feature = () => act(() => col.feature(sheetOwned.value!))
-const setNote = (n: string) => act(() => col.patch(sheetOwned.value!, { note: n || null }))
+const patchOwned = (p: Partial<NewOwned>) => act(() => col.patch(sheetOwned.value!, p))
 
 function again() {
   result.value = null
@@ -257,7 +258,7 @@ function again() {
       @add="add"
       @remove="remove"
       @feature="feature"
-      @note="setNote"
+      @patch="patchOwned"
     />
   </div>
 </template>

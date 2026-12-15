@@ -6,7 +6,7 @@ import CardSheet from '../components/CardSheet.vue'
 import { cardLabel, cardsForEntry, db, fetchNewCards } from '../lib/data'
 import { FORM_LABEL } from '../lib/forms'
 import { artwork, pad } from '../lib/text'
-import type { Card, Owned } from '../lib/types'
+import type { Card, Owned, NewOwned } from '../lib/types'
 import { useCollection } from '../stores/collection'
 import { useFollows } from '../stores/follows'
 
@@ -81,7 +81,7 @@ const sheetOwned = computed(() => (sheet.value ? (ownedByCard.value.get(sheet.va
 const add = () => run(() => col.add(entry.value!, sheet.value!))
 const remove = () => run(() => col.remove(sheetOwned.value!))
 const feature = () => run(() => col.feature(sheetOwned.value!))
-const setNote = (n: string) => run(() => col.patch(sheetOwned.value!, { note: n || null }))
+const patchOwned = (p: Partial<NewOwned>) => run(() => col.patch(sheetOwned.value!, p))
 const addUnknown = () => run(() => col.add(entry.value!, null))
 
 const back = () => (window.history.state?.back ? router.back() : router.push('/'))
@@ -171,7 +171,7 @@ const neighbors = computed(() => {
       @add="add"
       @remove="remove"
       @feature="feature"
-      @note="setNote"
+      @patch="patchOwned"
     />
   </div>
 </template>

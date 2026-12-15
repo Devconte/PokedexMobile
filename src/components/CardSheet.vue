@@ -2,16 +2,28 @@
 import { computed, ref, watch } from 'vue'
 import CardImage from './CardImage.vue'
 import { cardLabel, fetchPrice, type Price } from '../lib/data'
-import type { Card, Owned } from '../lib/types'
+import { CONDITIONS, valueOf } from '../lib/prices'
+import type { Card, NewOwned, Owned } from '../lib/types'
 
 const props = defineProps<{ card: Card; owned: Owned | null }>()
-const emit = defineEmits<{ close: []; add: []; remove: []; feature: []; note: [string] }>()
+const emit = defineEmits<{ close: []; add: []; remove: []; feature: []; patch: [Partial<NewOwned>] }>()
 const info = computed(() => cardLabel(props.card))
 const note = ref(props.owned?.note ?? '')
+const myPrice = ref(props.owned?.my_price != null ? String(props.owned.my_price) : '')
 watch(
   () => props.owned,
-  (o) => (note.value = o?.note ?? ''),
+  (o) => {
+    note.value = o?.note ?? ''
+    myPrice.value = o?.my_price != null ? String(o.my_price) : ''
+  },
 )
+function saveMyPrice() {
+  const v = myPrice.value.trim().replace(',', '.')
+  const n = v === '' ? null : Number(v)
+  if (n !== null && (!Number.isFinite(n) || n < 0)) return
+  if (n !== (props.owned?.my_price ?? null)) emit('patch', { my_price: n })
+}
+const estimate = computed(() => (props.owned ? valueOf(props.owned, price.value) : null))
 
 const price = ref<Price | null>(null)
 const priceLoading = ref(true)
@@ -54,7 +66,24 @@ const searchUrl = computed(
 
         <template v-if="owned">
           <p class="ok">✓ Dans ta collection<template v-if="owned.featured"> · ★ affichée dans le Pokédex</template></p>
-          <textarea v-model="note" class="input" rows="2" placeholder="Note (reverse, état, gradée…)" @change="emit('note', note)" />
+          <div class="fields">
+            <label class="field">
+              <span class="muted small">État</span>
+              <select class="input" :value="owned.condition ?? ''" @change="emit('patch', { condition: ($event.target as HTMLSelectElement).value || null })">
+                <option value="">Non renseigné</option>
+                <option v-for="c in CONDITIONS" :key="c.code" :value="c.code">{{ c.label }} ({{ c.code }})</option>
+              </select>
+            </label>
+            <label class="field">
+              <span class="muted small">Ma cote (€)</span>
+              <input v-model="myPrice" class="input" inputmode="decimal" placeholder="optionnel" @change="saveMyPrice" />
+            </label>
+          </div>
+          <p v-if="estimate?.value != null" class="muted small">
+            Valeur retenue : <b>{{ eur(estimate.value) }}</b>
+            {{ estimate.manual ? '(ta cote)' : owned.condition ? '(estimation selon l’état)' : '(tendance Cardmarket)' }}
+          </p>
+          <textarea v-model="note" class="input" rows="2" placeholder="Note (reverse, gradée…)" @change="emit('patch', { note: note || null })" />
           <div class="actions">
             <button v-if="!owned.featured" class="btn primary" @click="emit('feature')">★ Afficher dans le Pokédex</button>
             <button class="btn danger" @click="emit('remove')">Retirer</button>
@@ -128,6 +157,16 @@ const searchUrl = computed(
   display: flex;
   flex-direction: column;
   gap: 2px;
+}
+.fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
 }
 .ok {
   color: var(--ok);

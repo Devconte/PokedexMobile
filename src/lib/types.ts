@@ -41,6 +41,10 @@ export interface Owned {
   image: string | null
   raw_ref: string | null
   note: string | null
+  /** État Cardmarket (MT, NM, EX, GD, LP, PL, PO). Absent tant que la colonne n'existe pas. */
+  condition?: string | null
+  /** Prix noté à la main (€), prioritaire sur l'estimation. */
+  my_price?: number | null
   featured: boolean
   created_at: string
 }

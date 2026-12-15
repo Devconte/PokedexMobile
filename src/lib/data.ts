@@ -168,8 +168,8 @@ export interface Price {
 
 const priceCache = new Map<string, Promise<Price | null>>()
 /** Prix Cardmarket (fournis gratuitement par TCGdex, mis à jour chaque jour). */
-export function fetchPrice(card: Pick<Card, 'id' | 'name'>): Promise<Price | null> {
-  if (!priceCache.has(card.id)) {
+export function fetchPrice(card: Pick<Card, 'id' | 'name'>, force = false): Promise<Price | null> {
+  if (force || !priceCache.has(card.id)) {
     priceCache.set(
       card.id,
       (async () => {
