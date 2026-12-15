@@ -14,7 +14,7 @@ export interface BinderSettings {
   page: number
 }
 export const BINDER_KEY = 'pokedex-tcg:binder'
-export const DEFAULT_BINDER: BinderSettings = { slots: 9, forms: true, onlyOwned: false, byGen: false, skip: 0, page: 1 }
+export const DEFAULT_BINDER: BinderSettings = { slots: 16, forms: true, onlyOwned: false, byGen: false, skip: 0, page: 1 }
 
 export function readBinder(): Partial<BinderSettings> {
   try {

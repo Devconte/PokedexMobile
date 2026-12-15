@@ -39,7 +39,14 @@ const cloudRepo = (sb: SupabaseClient): Repo => ({
   async insert(rows) {
     const out: Owned[] = []
     for (let i = 0; i < rows.length; i += 500) {
-      const { data, error } = await sb.from(TABLE).insert(rows.slice(i, i + 500)).select(COLS)
+      let batch: Partial<Owned>[] = rows.slice(i, i + 500)
+      let { data, error } = await sb.from(TABLE).insert(batch).select(COLS)
+      if (error && missingCol(error)) {
+        // Base sans les colonnes état / cote : on enregistre la carte sans elles.
+        COLS = BASE_COLS
+        batch = batch.map(({ condition: _c, my_price: _p, ...r }) => r)
+        ;({ data, error } = await sb.from(TABLE).insert(batch).select(COLS))
+      }
       if (error) throw error
       out.push(...(data as unknown as Owned[]))
     }

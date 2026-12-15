@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
-import { repo } from '../lib/repo'
+import { hasPriceCols, repo } from '../lib/repo'
 import type { Card, Entry, NewOwned, Owned } from '../lib/types'
 
 export type Display = { kind: 'card'; img: string | null; cardId: string | null } | { kind: 'unknown' }
@@ -52,6 +52,8 @@ export const useCollection = defineStore('collection', () => {
     image: card?.img ?? null,
     raw_ref: null,
     note: null,
+    // Une carte ajoutée est supposée Near Mint ; l'état se change ensuite dans sa fiche.
+    ...(card ? { condition: 'NM' } : {}),
     featured: false,
     ...extra,
   })
@@ -90,7 +92,7 @@ export const useCollection = defineStore('collection', () => {
 
   /** Associe une carte précise à une ligne "possédée mais non identifiée". */
   async function identify(row: Owned, card: Card) {
-    await patch(row, { card_id: card.id, card_name: card.name, image: card.img })
+    await patch(row, { card_id: card.id, card_name: card.name, image: card.img, ...(hasPriceCols() && !row.condition ? { condition: 'NM' } : {}) })
   }
 
   return { rows, loaded, error, byEntry, display, load, reset, add, insertMany, remove, removeAll, patch, feature, identify, fromCard }
