@@ -194,6 +194,21 @@ for (const setId of recent) {
   if (added) console.log(`  rattrapage ${setId} : +${added} cartes`)
 }
 
+// Rareté de chaque carte (5e valeur). TCGdex permet de lister les cartes par rareté : ~45 requêtes en tout.
+// Les galeries de dresseurs (extensions "...tg" / "...gg") sont marquées TG / GG.
+const rarityOf = new Map()
+for (const r of await get('/rarities')) {
+  const list = await get('/cards?rarity=eq:' + encodeURIComponent(r)).catch(() => [])
+  for (const c of list) rarityOf.set(c.id, r)
+}
+for (const list of Object.values(cards))
+  for (const c of list) {
+    const set = setOf(c[0], c[1])
+    const r = /tg$/.test(set) ? 'TG' : /gg$/.test(set) ? 'GG' : rarityOf.get(c[0])
+    if (r) c[4] = r
+  }
+console.log(`raretés : ${rarityOf.size} cartes`)
+
 mkdirSync(new URL('public/data/', root), { recursive: true })
 writeFileSync(new URL('public/data/pokedex.json', root), JSON.stringify(entries))
 writeFileSync(new URL('public/data/sets.json', root), JSON.stringify(sets))

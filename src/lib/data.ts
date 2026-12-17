@@ -4,7 +4,7 @@ import { cardFitsForm, filterForEntry } from './forms'
 const ASSETS = 'https://assets.tcgdex.net'
 const API = 'https://api.tcgdex.net/v2/fr'
 
-type RawCard = [id: string, localId: string, name: string, hasImage: 0 | 1]
+type RawCard = [id: string, localId: string, name: string, hasImage: 0 | 1, rarity?: string]
 
 export const db = {
   entries: [] as Entry[],
@@ -81,7 +81,7 @@ function toCard(raw: RawCard): Card {
   return card
 }
 
-function baseCard([id, localId, name, hasImage]: RawCard): Card {
+function baseCard([id, localId, name, hasImage, rarity]: RawCard): Card {
   const setId = setIdOf(id, localId)
   const serie = db.sets[setId]?.serie
   const path = serie ? `${serie}/${setId}/${localId}` : null
@@ -92,6 +92,7 @@ function baseCard([id, localId, name, hasImage]: RawCard): Card {
     setId,
     img: path ? `${ASSETS}/${hasImage ? 'fr' : 'en'}/${path}` : null,
     fallback: path && hasImage ? `${ASSETS}/en/${path}` : null,
+    rarity: rarity ?? null,
   }
 }
 

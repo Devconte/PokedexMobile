@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue'
 import CardImage from './CardImage.vue'
 import { cardLabel, fetchPrice, type Price } from '../lib/data'
 import { CONDITIONS, valueOf } from '../lib/prices'
+import { goal, rarityTag, tierOf } from '../lib/rarity'
 import type { Card, NewOwned, Owned } from '../lib/types'
 
 const props = defineProps<{ card: Card; owned: Owned | null }>()
@@ -50,6 +51,10 @@ const searchUrl = computed(
       <div class="body">
         <h2>{{ card.name }}</h2>
         <p class="muted small">{{ info.set }} · {{ info.num }}<template v-if="info.year"> · {{ info.year }}</template></p>
+        <p v-if="card.rarity" class="rar">
+          <span class="rpill" :class="{ goal: tierOf(card.rarity) >= goal }">{{ rarityTag(card.rarity) || card.rarity }}</span>
+          <span class="muted small">{{ card.rarity }}<template v-if="tierOf(card.rarity) >= goal"> · ★ rareté visée</template></span>
+        </p>
 
         <div class="price">
           <template v-if="priceLoading"><span class="muted small">Prix Cardmarket…</span></template>
@@ -157,6 +162,23 @@ const searchUrl = computed(
   display: flex;
   flex-direction: column;
   gap: 2px;
+}
+.rar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: -4px !important;
+}
+.rpill {
+  padding: 2px 9px;
+  border-radius: 99px;
+  background: var(--surface-2);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+.rpill.goal {
+  background: var(--gold);
+  color: #1a1400;
 }
 .fields {
   display: grid;

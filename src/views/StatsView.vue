@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import CardImage from '../components/CardImage.vue'
 import { db, setIdOf } from '../lib/data'
 import { cachedPrice, loadPrices, pricesUpdatedAt, valueOf } from '../lib/prices'
+import { goal, TIERS } from '../lib/rarity'
 import { FORM_LABEL } from '../lib/forms'
 import type { Entry, Form } from '../lib/types'
 import { useCollection } from '../stores/collection'
@@ -47,6 +48,12 @@ const topSets = computed(() => {
     .map(([id, n]) => ({ id, n, name: db.sets[id]?.name ?? id, logo: db.sets[id]?.logo }))
 })
 const maxSet = computed(() => topSets.value[0]?.n ?? 1)
+/** Objectif de rareté : cases dont la meilleure carte atteint la rareté visée. */
+const target = computed(() => {
+  const reached = db.entries.filter((e) => (col.best.get(e.id) ?? -1) >= goal.value).length
+  const upgrade = db.entries.filter((e) => col.display.get(e.id)?.kind === 'card' && (col.best.get(e.id) ?? -1) < goal.value).length
+  return { reached, upgrade, total: db.entries.length, pct: pct(reached, db.entries.length), label: TIERS[goal.value].label }
+})
 const GEN_COLORS = ['#ef3b2d', '#e0a91b', '#3b82f6', '#2fbf71', '#a855f7', '#ec4899', '#f97316', '#14b8a6', '#6366f1']
 const genColor = (g: number) => GEN_COLORS[(g - 1) % GEN_COLORS.length]
 
@@ -152,6 +159,18 @@ const updatedAt = computed(() => {
       </RouterLink>
     </div>
 
+    <section class="card-panel goalbox">
+      <div class="ring" :style="{ '--p': target.pct, '--c': 'var(--gold)', '--size': '62px' }"><span>{{ Math.round(target.pct) }}%</span></div>
+      <div class="gtext">
+        <span class="muted small">Objectif de rareté · <b class="gold">{{ target.label }}</b></span>
+        <b class="gnum">{{ target.reached }} / {{ target.total }}</b>
+        <span class="small">
+          <RouterLink v-if="target.upgrade" to="/?f=upgrade" class="glink">{{ target.upgrade }} à upgrader →</RouterLink>
+          <RouterLink to="/compte" class="muted"> · changer</RouterLink>
+        </span>
+      </div>
+    </section>
+
     <template v-if="topCards.length">
       <div class="h-row">
         <h2>Mes cartes les plus chères</h2>
@@ -256,6 +275,27 @@ const updatedAt = computed(() => {
   font-size: 0.72rem;
 }
 
+/* Objectif de rareté */
+.goalbox {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 10px;
+}
+.gtext {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.gnum {
+  font-family: var(--font-title);
+  font-size: 1.4rem;
+}
+.glink {
+  color: var(--accent);
+  font-weight: 600;
+}
 /* Chiffres clés */
 .kpis {
   display: grid;

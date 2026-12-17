@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { theme, type Theme } from '../lib/theme'
+import { goal, TIERS } from '../lib/rarity'
+const setGoal = (e: Event) => (goal.value = Number((e.target as HTMLSelectElement).value))
 const setTheme = (t: Theme) => (theme.value = t)
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
@@ -70,6 +72,15 @@ async function logout() {
       <button :class="{ on: theme === 'dark' }" @click="setTheme('dark')">Sombre</button>
     </div>
     <p class="muted small theme-note">« Auto » suit le réglage de ton téléphone.</p>
+
+    <h2>Objectif de rareté</h2>
+    <div class="card-panel block">
+      <label class="muted small" for="goal">Pour chaque Pokémon, la rareté que tu vises :</label>
+      <select id="goal" class="input" :value="goal" @change="setGoal">
+        <option v-for="t in TIERS" :key="t.tier" :value="t.tier">{{ t.short }}</option>
+      </select>
+      <span class="muted small">Les Pokémon dont ta meilleure carte est en dessous apparaissent dans « À upgrader ».</span>
+    </div>
 
     <h2>Importer / sauvegarder</h2>
     <div class="card-panel block">

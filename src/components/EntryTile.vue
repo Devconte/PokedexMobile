@@ -3,12 +3,14 @@ import { computed } from 'vue'
 import CardImage from './CardImage.vue'
 import { useCollection } from '../stores/collection'
 import { FORM_LABEL } from '../lib/forms'
+import { goal } from '../lib/rarity'
 import { artwork, pad } from '../lib/text'
 import type { Entry } from '../lib/types'
 
 const props = defineProps<{ entry: Entry }>()
 const col = useCollection()
 const display = computed(() => col.display.get(props.entry.id) ?? null)
+const reached = computed(() => (col.best.get(props.entry.id) ?? -1) >= goal.value)
 const form = computed(() => FORM_LABEL[props.entry.form] + (props.entry.variant ? ` ${props.entry.variant}` : ''))
 </script>
 
@@ -17,7 +19,8 @@ const form = computed(() => FORM_LABEL[props.entry.form] + (props.entry.variant 
     <div class="card-ratio thumb" :class="{ mine: display?.kind === 'card' }">
       <CardImage v-if="display?.kind === 'card'" :src="display.img" :card-id="display.cardId" :alt="entry.name" />
       <img v-else :src="artwork(entry.dex)" :alt="entry.name" loading="lazy" class="art" :class="{ ghost: !display }" />
-      <span v-if="display?.kind === 'card'" class="badge-check" aria-label="Possédée">✓</span>
+      <span v-if="display?.kind === 'card' && reached" class="badge-check" title="Objectif de rareté atteint" aria-label="Objectif de rareté atteint">★</span>
+      <span v-else-if="display?.kind === 'card'" class="badge-check up" title="Possédée, rareté à améliorer" aria-label="Possédée, rareté à améliorer">✓</span>
       <span v-else-if="display?.kind === 'unknown'" class="unk" title="Carte à identifier">?</span>
       <span v-if="form" class="form">{{ form }}</span>
     </div>
@@ -64,6 +67,11 @@ const form = computed(() => FORM_LABEL[props.entry.form] + (props.entry.variant 
     filter: brightness(0);
     opacity: 0.16;
   }
+}
+.up {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 0 0 1.5px var(--gold), 0 2px 6px #0006;
 }
 .unk {
   position: absolute;

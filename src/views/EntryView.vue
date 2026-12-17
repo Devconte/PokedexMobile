@@ -6,6 +6,7 @@ import CardSheet from '../components/CardSheet.vue'
 import { binderSpot } from '../lib/binder'
 import { cardLabel, cardsForEntry, db, fetchNewCards } from '../lib/data'
 import { cachedPrice, valueOf } from '../lib/prices'
+import { goal, rarityTag, tierOf, TIERS } from '../lib/rarity'
 import { FORM_LABEL } from '../lib/forms'
 import { artwork, pad } from '../lib/text'
 import type { Card, Owned, NewOwned } from '../lib/types'
@@ -20,6 +21,9 @@ const col = useCollection()
 const entry = computed(() => db.byId.get(route.params.id as string) ?? null)
 const showAll = ref(false)
 const onlyOwned = ref(false)
+/** Filtre des cartes : toutes, les miennes, ou celles à la rareté visée. */
+const view = ref<'all' | 'mine' | 'goal'>('all')
+watch(view, (v) => (onlyOwned.value = v === 'mine'))
 const live = ref<Card[]>([])
 const busy = ref(false)
 const err = ref('')
@@ -50,6 +54,7 @@ const cards = computed(() => {
   const extra = cardsForEntry(entry.value, true, live.value).filter((c) => !ids.has(c.id) && ownedByCard.value.has(c.id))
   list = [...extra, ...list]
   const mine = list.filter((c) => ownedByCard.value.has(c.id))
+  if (view.value === 'goal') return list.filter((c) => tierOf(c.rarity) >= goal.value).sort((a, b) => tierOf(b.rarity) - tierOf(a.rarity))
   return onlyOwned.value ? mine : [...mine, ...list.filter((c) => !ownedByCard.value.has(c.id))]
 })
 const hiddenCount = computed(() => (entry.value ? cardsForEntry(entry.value, true, live.value).length - cardsForEntry(entry.value, false, live.value).length : 0))
@@ -97,6 +102,8 @@ const worth = computed(() => {
   }
   return n ? sum.toLocaleString('fr-FR', { style: 'currency', currency: 'EUR', maximumFractionDigits: sum >= 100 ? 0 : 2 }) : null
 })
+const best = computed(() => col.best.get(entry.value?.id ?? '') ?? -1)
+const goalLabel = computed(() => TIERS[goal.value].label)
 const spot = computed(() => (entry.value ? binderSpot(entry.value.id, (e) => col.display.has(e.id)) : null))
 const totalCards = computed(() => (entry.value ? cardsForEntry(entry.value, false, live.value).length : 0))
 
@@ -132,6 +139,8 @@ const neighbors = computed(() => {
           <span>#{{ pad(entry.dex) }}</span>
           <span>Gén. {{ entry.gen }}</span>
           <span v-if="form" class="light">{{ form }}</span>
+          <span v-if="best >= goal" class="goal">★ Objectif atteint</span>
+          <span v-else-if="best >= 0" class="up">À upgrader · {{ goalLabel }}</span>
         </div>
         <h1>{{ entry.name }}</h1>
       </div>
@@ -173,20 +182,23 @@ const neighbors = computed(() => {
     <div class="cards-head">
       <h2>Ses cartes <span class="muted">({{ cards.length }})</span></h2>
       <div class="seg">
-        <button :class="{ on: !onlyOwned }" @click="onlyOwned = false">Toutes</button>
-        <button :class="{ on: onlyOwned }" @click="onlyOwned = true">À moi</button>
+        <button :class="{ on: view === 'all' }" @click="view = 'all'">Toutes</button>
+        <button :class="{ on: view === 'mine' }" @click="view = 'mine'">À moi</button>
+        <button :class="{ on: view === 'goal' }" @click="view = 'goal'">★ Objectif</button>
       </div>
     </div>
     <button v-if="hiddenCount > 0" class="chip more" :class="{ on: showAll }" @click="showAll = !showAll">
       {{ showAll ? 'Seulement cette forme' : `+ ${hiddenCount} cartes des autres formes` }}
     </button>
 
-    <p v-if="!cards.length" class="muted">Aucune carte trouvée pour cette forme. <button v-if="hiddenCount" class="chip" @click="showAll = true">Tout afficher</button></p>
+    <p v-if="!cards.length && view === 'goal'" class="muted">Aucune carte de rareté « {{ goalLabel }} » ou plus pour ce Pokémon (essaie « + cartes des autres formes »).</p>
+    <p v-else-if="!cards.length" class="muted">Aucune carte trouvée pour cette forme. <button v-if="hiddenCount" class="chip" @click="showAll = true">Tout afficher</button></p>
     <div class="grid-cards list">
       <button v-for="c in cards" :key="c.id" class="cardbtn" :class="{ have: ownedByCard.has(c.id), picking: pickFor }" @click="onCard(c)">
         <div class="card-ratio" :class="{ mine: ownedByCard.has(c.id) }">
           <CardImage :src="c.img" :fallback="c.fallback" :card-id="c.id" :alt="c.name" />
           <span v-if="ownedByCard.has(c.id)" class="badge-check">{{ ownedByCard.get(c.id)!.featured ? '★' : '✓' }}</span>
+          <span v-if="rarityTag(c.rarity)" class="rtag" :class="{ goal: tierOf(c.rarity) >= goal }">{{ rarityTag(c.rarity) }}</span>
         </div>
         <span class="cname">{{ c.name }}</span>
         <span class="cset muted">{{ cardLabel(c).set }} · {{ cardLabel(c).num }}</span>
@@ -293,6 +305,14 @@ const neighbors = computed(() => {
   border-radius: 99px;
   background: #00000045;
 }
+.pills .goal {
+  background: var(--gold);
+  color: #1a1400;
+}
+.pills .up {
+  background: #ffffffe6;
+  color: #7a5200;
+}
 .pills .light {
   background: #ffffffe6;
   color: #b8321c;
@@ -396,7 +416,8 @@ const neighbors = computed(() => {
   margin: 0;
 }
 .cards-head .seg {
-  flex: none;
+  flex: 0 1 auto;
+  min-width: 0;
 }
 .more {
   margin-bottom: 12px;

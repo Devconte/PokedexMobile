@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { goal, rarityTag, tierOf } from '../lib/rarity'
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import CardImage from '../components/CardImage.vue'
@@ -143,6 +144,7 @@ const back = () => (window.history.state?.back ? router.back() : router.push('/s
           <div class="card-ratio">
             <CardImage :src="c.img" :fallback="c.fallback" :card-id="c.id" :alt="c.name" />
             <span v-if="ownedByCard.has(c.id)" class="check">✓</span>
+            <span v-if="rarityTag(c.rarity)" class="rtag" :class="{ goal: tierOf(c.rarity) >= goal }">{{ rarityTag(c.rarity) }}</span>
           </div>
           <span class="cname">{{ c.name }}</span>
           <span class="cset muted">{{ cardLabel(c).num }}</span>

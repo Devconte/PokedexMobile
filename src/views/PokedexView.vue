@@ -4,13 +4,14 @@ import { useRoute } from 'vue-router'
 import EntryTile from '../components/EntryTile.vue'
 import { db } from '../lib/data'
 import { cachedPrice, valueOf } from '../lib/prices'
+import { goal } from '../lib/rarity'
 import { compact } from '../lib/text'
 import type { Entry } from '../lib/types'
 import { useCollection } from '../stores/collection'
 
 const col = useCollection()
 const q = ref('')
-const status = ref<'all' | 'owned' | 'missing' | 'unknown'>('all')
+const status = ref<'all' | 'owned' | 'missing' | 'upgrade' | 'unknown'>('all')
 const gen = ref(0)
 const forms = ref(true)
 const route = useRoute()
@@ -18,6 +19,7 @@ watch(
   () => route.query.f,
   (f) => {
     if (f === 'unknown') status.value = 'unknown'
+    if (f === 'upgrade') status.value = 'upgrade'
   },
   { immediate: true },
 )
@@ -36,6 +38,8 @@ const filtered = computed(() => {
       if (status.value === 'owned' && !d) return false
       if (status.value === 'missing' && d) return false
       if (status.value === 'unknown' && d?.kind !== 'unknown') return false
+      // À upgrader : une carte possédée, mais pas encore à la rareté visée
+      if (status.value === 'upgrade' && (d?.kind !== 'card' || (col.best.get(e.id) ?? -1) >= goal.value)) return false
       if (num !== null) return e.dex === num
       return !s || key.includes(s)
     })
@@ -103,6 +107,7 @@ const unknownCount = computed(() => [...col.display.values()].filter((d) => d.ki
         <button :class="{ on: status === 'all' }" @click="status = 'all'">Tous</button>
         <button :class="{ on: status === 'owned' }" @click="status = 'owned'">Possédés</button>
         <button :class="{ on: status === 'missing' }" @click="status = 'missing'">Manquants</button>
+        <button :class="{ on: status === 'upgrade' }" @click="status = 'upgrade'">À upgrader</button>
         <button v-if="unknownCount" :class="{ on: status === 'unknown' }" @click="status = 'unknown'">? {{ unknownCount }}</button>
       </div>
       <div class="chips">

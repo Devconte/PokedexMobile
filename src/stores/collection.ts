@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
+import { bestTier } from '../lib/rarity'
 import { hasPriceCols, repo } from '../lib/repo'
 import type { Card, Entry, NewOwned, Owned } from '../lib/types'
 
@@ -29,6 +30,9 @@ export const useCollection = defineStore('collection', () => {
     }
     return m
   })
+
+  /** Meilleur niveau de rareté possédé pour chaque case du Pokédex. */
+  const best = computed(() => new Map([...byEntry.value].map(([id, list]) => [id, bestTier(list)])))
 
   async function load() {
     error.value = null
@@ -95,5 +99,5 @@ export const useCollection = defineStore('collection', () => {
     await patch(row, { card_id: card.id, card_name: card.name, image: card.img, ...(hasPriceCols() && !row.condition ? { condition: 'NM' } : {}) })
   }
 
-  return { rows, loaded, error, byEntry, display, load, reset, add, insertMany, remove, removeAll, patch, feature, identify, fromCard }
+  return { rows, loaded, error, byEntry, display, best, load, reset, add, insertMany, remove, removeAll, patch, feature, identify, fromCard }
 })

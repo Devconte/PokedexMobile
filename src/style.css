@@ -253,8 +253,15 @@ h3 {
   background: var(--surface);
   border: 1px solid var(--line);
 }
+.seg {
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.seg::-webkit-scrollbar {
+  display: none;
+}
 .seg button {
-  flex: 1;
+  flex: 1 0 auto;
   min-height: 36px;
   padding: 0 10px;
   border: 0;
@@ -340,6 +347,23 @@ h3 {
   box-shadow:
     0 0 0 2px var(--gold),
     0 6px 16px #0006;
+}
+/* Rareté sur une carte (AR, SAR, Gold…) */
+.rtag {
+  position: absolute;
+  left: 5px;
+  bottom: 5px;
+  padding: 2px 7px;
+  border-radius: 99px;
+  background: #000000c0;
+  color: #fff;
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+.rtag.goal {
+  background: var(--gold);
+  color: #1a1400;
 }
 .badge-check {
   position: absolute;

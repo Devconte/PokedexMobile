@@ -30,6 +30,8 @@ export interface Card {
   img: string | null
   /** Image de secours (version anglaise) si la FR n'existe pas. */
   fallback: string | null
+  /** Rareté TCGdex (« Illustration rare »…), ou TG / GG pour les galeries. */
+  rarity?: string | null
 }
 
 /** Une carte possédée (ou "possédée mais non identifiée" si card_id est null). */
